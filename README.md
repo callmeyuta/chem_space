@@ -7,8 +7,8 @@ the graph and the answer change with it. A sibling of RoboPhysics Lab, built wit
 
 | Track | Lessons |
 |---|---|
-| Atoms & molecules | Build an atom · Shapes of molecules (VSEPR) · Orbitals of the hydrogen atom |
-| Reactions | Balancing equations · Moles & the limiting reactant · Reaction rate & activation energy · Equilibrium & Le Chatelier |
+| Atoms & molecules | Build an atom · The periodic table & how to remember it · Shapes of molecules (VSEPR) · Orbitals of the hydrogen atom |
+| Reactions | Balancing chemical equations · Moles & the limiting reactant · Reaction rate & activation energy · Equilibrium & Le Chatelier |
 | Gases & heat | Melting, boiling & heating curves · The ideal gas law |
 | Solutions & electrochemistry | Acids, bases & pH · Acid–base titration · Galvanic cells & Nernst |
 

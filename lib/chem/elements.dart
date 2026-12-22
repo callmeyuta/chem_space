@@ -61,6 +61,12 @@ Color atomColor(String symbol) => switch (symbol) {
       'Mg' => const Color(0xFF86EFAC),
       'B' => const Color(0xFFFDBA9A),
       'Xe' => const Color(0xFF22D3EE),
+      'Na' || 'K' || 'Li' => const Color(0xFFA78BFA),
+      'I' => const Color(0xFF9333EA),
+      'Ca' => const Color(0xFF34D399),
+      'Al' => const Color(0xFFCBD5E1),
+      'Zn' => const Color(0xFF7DD3FC),
+      'Cu' => const Color(0xFFC2703D),
       _ => const Color(0xFFA8A29E),
     };
 

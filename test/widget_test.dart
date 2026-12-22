@@ -1,10 +1,12 @@
 import 'dart:math' as math;
 
+import 'package:chem_space/chem/equation.dart';
+import 'package:chem_space/chem/periodic.dart';
 import 'package:chem_space/data/topics.dart';
 import 'package:chem_space/main.dart';
 import 'package:chem_space/practice/practice_store.dart';
 import 'package:chem_space/screens/topic_screen.dart';
-import 'package:chem_space/visualizers/reaction_labs.dart';
+import 'package:chem_space/visualizers/balance_lab.dart';
 import 'package:chem_space/widgets/controls.dart';
 import 'package:chem_space/widgets/tex.dart';
 import 'package:flutter/material.dart';
@@ -77,6 +79,77 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  Future<void> tapElement(WidgetTester tester, String symbol) async {
+    final box = tester.getRect(find.byType(CanvasBox));
+    final (col, row) = elementBySymbol[symbol]!.cell;
+    final y = row >= 8 ? row - 0.6 : row - 1.0;
+    await tester.tapAt(box.topLeft + Offset(8 + (col - 0.5) * (box.width - 16) / 18, 8 + (y + 0.5) * (box.height - 16) / 9.4));
+    await tester.pump();
+  }
+
+  testWidgets('periodic table: tapping selects, and both games keep score', (tester) async {
+    screen(tester, const Size(1400, 1400));
+    await tester.pumpWidget(MaterialApp(home: TopicScreen(topic: topics.firstWhere((t) => t.id == 'periodic'))));
+    for (final s in ['H', 'Au', 'U', 'Og']) {
+      await tapElement(tester, s);
+      expect(find.textContaining('($s)', findRichText: true), findsWidgets, reason: s);
+    }
+    await tester.tap(find.text('Game: find it'));
+    await tester.pump();
+    String asked(String before, String after) => tester
+        .widgetList<Text>(find.byType(Text))
+        .map((t) => t.data ?? '')
+        .firstWhere((t) => t.startsWith(before) && t.endsWith(after))
+        .replaceFirst(before, '')
+        .replaceFirst(after, '');
+    final name = asked('Tap ', ' in the table.');
+    final target = periodicTable.firstWhere((e) => e.name == name);
+    await tapElement(tester, 'U'); // greyed out: ignored
+    expect(find.text('Try again'), findsNothing);
+    await tapElement(tester, target.symbol == 'Ca' ? 'H' : 'Ca'); // wrong
+    expect(find.text('Try again'), findsOneWidget);
+    await tapElement(tester, target.symbol);
+    expect(find.text('Right'), findsOneWidget);
+    expect(find.textContaining('0 / 1', findRichText: true), findsOneWidget); // not at the first try
+    final second = asked('Tap ', ' in the table.');
+    await tapElement(tester, periodicTable.firstWhere((e) => e.name == second).symbol);
+    expect(find.textContaining('1 / 2', findRichText: true), findsOneWidget);
+
+    await tester.tap(find.text('Game: which type?'));
+    await tester.pump();
+    final q = asked('Which type is ', '?').split(' (').first;
+    await tester.tap(find.widgetWithText(ActionChip, periodicTable.firstWhere((e) => e.name == q).type.title));
+    await tester.pump();
+    expect(find.textContaining('1 / 1', findRichText: true), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('balancing lab: hints solve it, and typed equations work', (tester) async {
+    screen(tester, const Size(1400, 1600));
+    await tester.pumpWidget(MaterialApp(home: TopicScreen(topic: topics.firstWhere((t) => t.id == 'balancing'))));
+    await tester.tap(find.text('Hard'));
+    await tester.pump();
+    for (var i = 0; i < 4 && find.textContaining('Balanced! Every').evaluate().isEmpty; i++) {
+      await tester.tap(find.text('Do one step'));
+      await tester.pump();
+    }
+    expect(find.textContaining('Balanced! Every'), findsOneWidget);
+    expect(find.textContaining('0 / 18', findRichText: true), findsOneWidget); // solved with help
+    await tester.tap(find.text('Type your own'));
+    await tester.pump();
+    final field = find.byWidgetPredicate((w) => w is TextField && w.decoration?.labelText == 'Your equation');
+    for (final text in ['H2 +', 'fe + O2 -> FeO', 'KMnO4 + HCl -> KCl + MnCl2 + H2O + Cl2']) {
+      await tester.enterText(field, text);
+      await tester.pump();
+      expect(tester.takeException(), isNull, reason: text);
+      expect(find.text('Show the answer'), text.startsWith('K') ? findsOneWidget : findsNothing);
+    }
+    await tester.tap(find.text('Show the answer'));
+    await tester.pump();
+    expect(find.textContaining('Balanced! Every'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('direct links open a lesson, and Practice opens its questions', (tester) async {
     screen(tester, const Size(1400, 1000));
     final store = PracticeStore(random: math.Random(1));
@@ -96,7 +169,7 @@ void main() {
 
   test('every formula and variable symbol is valid LaTeX', () {
     for (final t in topics) {
-      for (final f in [for (final r in Reaction.values) for (final s in r.all) formulaTex(s.formula), ...t.formulas, for (final v in t.variables) symbolToTex(v.symbol)]) {
+      for (final f in [for (final p in reactionPresets) for (final f in p.equation.all) formulaTex(f), ...t.formulas, for (final v in t.variables) symbolToTex(v.symbol)]) {
         expect(Math.tex(f).parseError, isNull, reason: '${t.id}: $f');
       }
       expect(t.assumptions, isNotEmpty, reason: t.id);

@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../models/topic.dart';
 import '../visualizers/atom_labs.dart';
+import '../visualizers/balance_lab.dart';
 import '../visualizers/matter_labs.dart';
+import '../visualizers/periodic_lab.dart';
 import '../visualizers/reaction_labs.dart';
 import '../visualizers/solution_labs.dart';
 
@@ -38,6 +40,40 @@ final List<Topic> topics = [
       'Electrons do not really circle on tracks. The rings show energy levels; the orbitals lesson shows where electrons are likely to be.',
       'The shells fill 2, 8, 8, 2. That works for the first 20 elements only.',
       'Some combinations here, such as hydrogen with 20 neutrons, could never hold together. "Unstable" covers those too.',
+    ],
+  ),
+  Topic(
+    id: 'periodic',
+    track: Track.atoms,
+    level: 1,
+    icon: Icons.grid_view_outlined,
+    title: 'The periodic table & how to remember it',
+    summary: 'See the types of elements, learn sentences that fix them in your memory, and test yourself with two games.',
+    formulas: const [
+      r'\text{same column} \Rightarrow \text{same number of outer electrons}',
+      r'\text{row number} = \text{number of electron shells}',
+    ],
+    variables: const [
+      Variable('Z', 'Atomic number', '—', 'Number of protons. The table counts up by one from box to box.'),
+      Variable(r'\text{group}', 'Column', '1–18', 'Elements in one column behave alike, like a family.'),
+      Variable(r'\text{period}', 'Row', '1–7', 'Each new row starts a new electron shell.'),
+    ],
+    tryThis: const [
+      'Choose "Metalloids". They follow the staircase line: metals are on its left, nonmetals on its right.',
+      'Go to Remember and learn "Hi, Henry! Little Betty Brown Can Not Open Fridges Neatly". Then switch on "Test yourself".',
+      'Play "find it" with the first 20 elements until you get ten right first time. Then hide the symbols.',
+      'Compare lithium, sodium and potassium. All have one outer electron, so all react with water in the same way, each more wildly than the last.',
+    ],
+    builder: (_) => const PeriodicLab(),
+    realWorld: 'When Mendeleev made his table in 1869 he left gaps for elements nobody had found, and predicted what they would be like. '
+        'Gallium, scandium and germanium turned up within 20 years, much as he had said.',
+    keywords: const ['periodic table', 'element', 'group', 'period', 'metal', 'nonmetal', 'metalloid', 'halogen', 'noble gas', 'alkali', 'transition', 'mnemonic', 'memory', 'symbol'],
+    assumptions: const [
+      'Chemists don\'t agree on every box. Some call polonium or astatine a metalloid, and some don\'t count zinc, cadmium and mercury as transition metals.',
+      'Hydrogen sits in column 1 because it has one outer electron, but it is a nonmetal gas and not an alkali metal.',
+      'The rule for outer electrons works for the tall columns (1, 2 and 13 to 18). Helium is the exception, with 2.',
+      'Elements from about 100 on exist only as a few short-lived atoms, so their state is not known. Francium and astatine are predictions too.',
+      'Atomic masses are left out to keep the table readable.',
     ],
   ),
   Topic(
@@ -130,7 +166,7 @@ final List<Topic> topics = [
     track: Track.reactions,
     level: 1,
     icon: Icons.balance_outlined,
-    title: 'Balancing equations',
+    title: 'Balancing chemical equations',
     summary: 'Atoms are never made or destroyed in a reaction, so both sides must have the same ones.',
     formulas: const [r'2\,\text{H}_2 + \text{O}_2 \to 2\,\text{H}_2\text{O}', r'\text{atoms before} = \text{atoms after}'],
     variables: const [
@@ -139,19 +175,21 @@ final List<Topic> topics = [
     ],
     tryThis: const [
       'Balance water. With one O₂ you have two oxygen atoms, so you need two H₂O. Then fix the hydrogen.',
-      'Balance ammonia. Hydrogen comes in twos on the left and threes on the right, so aim for six.',
-      'For propane, do carbon first, then hydrogen, and oxygen last. It is easiest when O₂ stands alone.',
-      'Double every coefficient of a balanced equation. It still balances, but chemists write the smallest whole numbers.',
+      'Work in this order: metals first, then other elements, then hydrogen, and oxygen last. Press "Hint" to see the next step.',
+      'In Hard, balance aluminium in acid. SO₄ stays together, so count it as one block instead of counting S and O.',
+      'Choose "Type your own" and enter an equation from your homework. If it can\'t be balanced, the lab says why.',
+      'Double every number of a balanced equation. It still balances, but chemists write the smallest whole numbers.',
     ],
     builder: (_) => const BalanceLab(),
     realWorld: 'The balanced equation is the recipe for everything from baking powder to rocket fuel: '
         'it tells engineers exactly how much oxygen a tank of fuel needs.',
     keywords: const ['coefficient', 'conservation of mass', 'reactant', 'product', 'combustion', 'equation'],
     assumptions: const [
-      'The balls show which atoms are present, not the true sizes or exact shapes.',
-      'Iron and iron oxide are really giant crystals, not separate molecules. Fe₂O₃ is their simplest ratio.',
-      'Real rust also contains water. The equation here is the simplified one.',
-      'A balanced equation says how much reacts, not how fast, or whether it happens at all.',
+      'The balls show which atoms are present, not true sizes or exact shapes. Bigger formulas are drawn as simple clusters.',
+      'Metals and salts, such as Fe, NaCl and Fe₂O₃, are really giant crystals. The formula is their simplest ratio.',
+      'The lab checks that atoms balance. It can\'t tell whether a reaction you type really happens.',
+      'Ions with charges and water of crystallisation (as in CuSO₄·5H₂O) can\'t be typed in.',
+      'A balanced equation says how much reacts, not how fast.',
     ],
   ),
   Topic(

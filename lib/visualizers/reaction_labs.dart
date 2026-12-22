@@ -3,190 +3,15 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../chem/chemistry.dart';
-import '../chem/elements.dart';
 import '../l10n/tr.dart';
 import '../widgets/controls.dart';
 import 'chem_draw.dart';
 import 'common.dart';
 
-// ───────────────────────────── Balancing equations ─────────────────────────────
-
 class Species {
   const Species(this.formula, this.molecule);
   final String formula;
   final MoleculeSketch molecule;
-}
-
-enum Reaction {
-  water('Water', [Species('H₂', molH2), Species('O₂', molO2)], [Species('H₂O', molH2O)], [2, 1, 2]),
-  ammonia('Ammonia', [Species('N₂', molN2), Species('H₂', molH2)], [Species('NH₃', molNH3)], [1, 3, 2]),
-  methane('Burning methane', [Species('CH₄', molCH4), Species('O₂', molO2)], [Species('CO₂', molCO2), Species('H₂O', molH2O)], [1, 2, 1, 2]),
-  rust('Rusting', [Species('Fe', molFe), Species('O₂', molO2)], [Species('Fe₂O₃', molFe2O3)], [4, 3, 2]),
-  propane('Burning propane', [Species('C₃H₈', molC3H8), Species('O₂', molO2)], [Species('CO₂', molCO2), Species('H₂O', molH2O)], [1, 5, 3, 4]);
-
-  const Reaction(this.title, this.left, this.right, this.answer);
-  final String title;
-  final List<Species> left, right;
-
-  /// The smallest whole-number coefficients.
-  final List<int> answer;
-
-  List<Species> get all => [...left, ...right];
-
-  /// element → (atoms on the left, atoms on the right).
-  Map<String, (int, int)> tally(List<int> k) {
-    final m = <String, (int, int)>{};
-    for (final (i, s) in all.indexed) {
-      for (final e in s.molecule.count.entries) {
-        final (l, r) = m[e.key] ?? (0, 0);
-        m[e.key] = i < left.length ? (l + k[i] * e.value, r) : (l, r + k[i] * e.value);
-      }
-    }
-    return m;
-  }
-
-  bool balanced(List<int> k) => tally(k).values.every((v) => v.$1 == v.$2);
-}
-
-class BalanceLab extends StatefulWidget {
-  const BalanceLab({super.key});
-
-  @override
-  State<BalanceLab> createState() => _BalanceLabState();
-}
-
-class _BalanceLabState extends State<BalanceLab> {
-  Reaction rx = Reaction.water;
-  List<int> k = [1, 1, 1];
-
-  @override
-  Widget build(BuildContext context) {
-    final c = VizColors.of(context);
-    final ok = rx.balanced(k);
-    final simplest = k.reduce((a, b) => a.gcd(b)) == 1;
-    final t = rx.tally(k);
-    return LabLayout(
-      canvas: CanvasBox(aspectRatio: 4 / 3, painter: _BalancePainter(rx, k, c)),
-      readouts: [
-        Readout(tl('Equation'), ok ? (simplest ? tl('Balanced!') : tl('Balanced, but can be simplified')) : tl('Not balanced yet'),
-            color: ok ? (simplest ? c.good : c.accent) : c.danger),
-        for (final e in t.entries)
-          Readout(tl('{0} atoms', [e.key]), '${e.value.$1} → ${e.value.$2}', color: e.value.$1 == e.value.$2 ? c.good : c.danger),
-      ],
-      controls: [
-        Wrap(spacing: 6, runSpacing: 6, children: [
-          for (final r in Reaction.values)
-            ChoiceChip(
-                label: Text(tl(r.title)),
-                selected: r == rx,
-                onSelected: (_) => setState(() {
-                      rx = r;
-                      k = List.filled(r.all.length, 1);
-                    })),
-        ]),
-        const SizedBox(height: 6),
-        for (final (i, s) in rx.all.indexed)
-          ParamSlider(
-            symbol: formulaTex(s.formula),
-            label: i < rx.left.length ? tl('Number of {0} (reactant)', [s.formula]) : tl('Number of {0} (product)', [s.formula]),
-            value: k[i].toDouble(),
-            min: 1,
-            max: 8,
-            decimals: 0,
-            color: i < rx.left.length ? c.primary : c.accent,
-            onChanged: (v) => setState(() => k = [...k]..[i] = v.round()),
-          ),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-              onPressed: () => setState(() => k = [...rx.answer]), icon: const Icon(Icons.visibility_outlined), label: Text(tl('Show the answer'))),
-        ),
-      ],
-    );
-  }
-}
-
-class _BalancePainter extends CustomPainter {
-  _BalancePainter(this.rx, this.k, this.c);
-  final Reaction rx;
-  final List<int> k;
-  final VizColors c;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    String side(List<Species> s, int from) => [for (final (i, x) in s.indexed) '${k[from + i] == 1 ? '' : '${k[from + i]} '}${x.formula}'].join(' + ');
-    final ok = rx.balanced(k);
-    drawText(canvas, '${side(rx.left, 0)}  →  ${side(rx.right, rx.left.length)}', Offset(size.width / 2, 12),
-        color: ok ? c.good : c.text, size: 20, weight: FontWeight.w800, anchor: Alignment.topCenter);
-
-    final top = 48.0, bottom = size.height * 0.68;
-    final w = size.width / 2 - 34;
-    _molecules(canvas, Rect.fromLTRB(12, top, 12 + w, bottom), rx.left, 0);
-    _molecules(canvas, Rect.fromLTRB(size.width - 12 - w, top, size.width - 12, bottom), rx.right, rx.left.length);
-    drawArrow(canvas, Offset(size.width / 2 - 16, (top + bottom) / 2), Offset(size.width / 2 + 16, (top + bottom) / 2), c.axis, width: 3);
-
-    // Tally: one row per element, one square per atom, meeting in the middle.
-    final t = rx.tally(k);
-    final rowH = math.min(30.0, (size.height - bottom - 16) / t.length);
-    final most = t.values.map((v) => math.max(v.$1, v.$2)).reduce(math.max);
-    final cell = math.min(rowH - 6, (size.width / 2 - 70) / most);
-    for (final (i, e) in t.entries.indexed) {
-      final y = bottom + 14 + rowH * (i + 0.5);
-      final same = e.value.$1 == e.value.$2;
-      drawAtom(canvas, Offset(size.width / 2, y), rowH * 0.42, e.key, c);
-      for (var n = 0; n < e.value.$1; n++) {
-        _cell(canvas, Offset(size.width / 2 - 24 - cell * (n + 0.5), y), cell, e.key);
-      }
-      for (var n = 0; n < e.value.$2; n++) {
-        _cell(canvas, Offset(size.width / 2 + 24 + cell * (n + 0.5), y), cell, e.key);
-      }
-      final color = same ? c.good : c.danger;
-      drawText(canvas, '${e.value.$1}', Offset(size.width / 2 - 30 - cell * e.value.$1, y), color: color, size: 14, weight: FontWeight.w800, anchor: Alignment.centerRight);
-      drawText(canvas, '${e.value.$2} ${same ? '✓' : '✗'}', Offset(size.width / 2 + 30 + cell * e.value.$2, y), color: color, size: 14, weight: FontWeight.w800, anchor: Alignment.centerLeft);
-    }
-  }
-
-  void _cell(Canvas canvas, Offset at, double cell, String el) {
-    final r = RRect.fromRectAndRadius(Rect.fromCenter(center: at, width: cell - 2, height: cell - 2), const Radius.circular(3));
-    canvas.drawRRect(r, fillPaint(atomColor(el)));
-    canvas.drawRRect(r, strokePaint(c.axis.withValues(alpha: 0.6), 0.8));
-  }
-
-  void _molecules(Canvas canvas, Rect box, List<Species> species, int from) {
-    canvas.drawRRect(RRect.fromRectAndRadius(box, const Radius.circular(12)), strokePaint(c.gridStrong, 1.2));
-    // Each substance gets its own column; every molecule is drawn at the same scale.
-    final colW = box.width / species.length;
-    var r = 17.0;
-    final cols = <int>[];
-    for (final (i, s) in species.indexed) {
-      final n = k[from + i];
-      var bestR = 0.0, bestCols = 1;
-      for (var cc = 1; cc <= n; cc++) {
-        final rows = (n / cc).ceil();
-        final rr = math.min(colW / cc / (s.molecule.width + 0.5), box.height / rows / (s.molecule.height + 0.5));
-        if (rr > bestR) {
-          bestR = rr;
-          bestCols = cc;
-        }
-      }
-      r = math.min(r, bestR);
-      cols.add(bestCols);
-    }
-    for (final (i, s) in species.indexed) {
-      final n = k[from + i], cc = cols[i], rows = (n / cc).ceil();
-      for (var j = 0; j < n; j++) {
-        s.molecule.draw(
-            canvas,
-            Offset(box.left + colW * i + colW * (j % cc + 0.5) / cc, box.top + box.height * (j ~/ cc + 0.5) / rows),
-            r,
-            c,
-            labels: r > 9);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
 }
 
 // ───────────────────────────── Moles and the limiting reactant ─────────────────────────────
@@ -648,13 +473,4 @@ class _EquilibriumPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
-}
-
-/// "Fe₂O₃" → LaTeX with upright letters and proper subscripts.
-String formulaTex(String formula) {
-  const sub = '₀₁₂₃₄₅₆₇₈₉';
-  return formula.replaceAllMapped(RegExp('[A-Za-z]+|[$sub]+'), (m) {
-    final t = m[0]!;
-    return sub.contains(t[0]) ? '_{${t.split('').map(sub.indexOf).join()}}' : '\\text{$t}';
-  });
 }

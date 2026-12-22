@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import '../../chem/chemistry.dart';
 import '../../chem/elements.dart';
+import '../../chem/equation.dart';
+import '../../chem/periodic.dart';
 import '../builders.dart';
 import '../question.dart';
 
@@ -52,6 +54,68 @@ final atomQuestions = <PracticeTemplate>[
             ],
             solution: px('Isotopes are atoms of one element (same protons) with different numbers of neutrons.'),
           )),
+
+  // ───────────────────────────── Periodic table ─────────────────────────────
+  PracticeTemplate('periodic.type', 'periodic', PracticeKind.theory, (r) {
+    final e = r.pick(periodicTable.where((e) => e.z <= 56 && e.z != 1).toList());
+    final others = ElementType.values.where((t) => t != e.type && t != ElementType.unknown).toList()..shuffle(r);
+    return choiceQuestion(
+      r,
+      prompt: px('What type of element is {0} ({1})?', [e.name.toLowerCase(), e.symbol]),
+      correct: Choice(px(e.type.title), why: px(e.type.about)),
+      wrong: [for (final t in others.take(3)) Choice(px(t.title), why: px('Those are found here: {0}.', [t.where.toLowerCase()]))],
+      solution: px('{0} is in column {1}, row {2}. {3}', [e.name, e.group!, e.period, e.type.trick]),
+    );
+  }),
+  PracticeTemplate('periodic.symbol', 'periodic', PracticeKind.theory, (r) {
+    final old = memoryTricks.firstWhere((m) => !m.sentence).words;
+    final (s, word) = r.pick(old);
+    final e = elementBySymbol[s]!;
+    final others = periodicTable.where((x) => x.symbol != s && x.z <= 86 && (x.name[0] == e.name[0] || old.any((o) => o.$1 == x.symbol))).toList()..shuffle(r);
+    return choiceQuestion(
+      r,
+      prompt: px('What is the symbol for {0}?', [e.name.toLowerCase()]),
+      correct: Choice(s, why: px('It comes from the old name {0}.', [word])),
+      wrong: [for (final x in others.take(3)) Choice(x.symbol, why: px('That is {0}.', [x.name.toLowerCase()]))],
+      solution: px('{0} is {1}, from the old name {2}.', [e.name, s, word]),
+    );
+  }),
+  PracticeTemplate('periodic.family', 'periodic', PracticeKind.theory, (r) {
+    final families = [
+      for (final t in [ElementType.alkali, ElementType.alkalineEarth, ElementType.halogen, ElementType.noble])
+        periodicTable.where((e) => e.type == t && e.z <= 56).toList(),
+    ];
+    final f = r.pick(families);
+    final two = ([...f]..shuffle(r)).take(2).toList();
+    final a = two[0], b = two[1];
+    final others = periodicTable.where((e) => e.z <= 56 && e.type != a.type).toList()..shuffle(r);
+    return choiceQuestion(
+      r,
+      prompt: px('Which element behaves most like {0}?', [a.name.toLowerCase()]),
+      correct: Choice(px(b.name), why: px('Both are in column {0}, so they have the same number of outer electrons.', [a.group!])),
+      wrong: [
+        for (final e in others.take(3))
+          Choice(px(e.name), why: px('It is in column {0}, and {1} is in column {2}.', [e.group!, a.name.toLowerCase(), a.group!])),
+      ],
+      solution: px('Elements in one column are a family. {0} and {1} are both {2}.', [a.name, b.name.toLowerCase(), a.type.title.toLowerCase()]),
+    );
+  }),
+  PracticeTemplate('periodic.outer', 'periodic', PracticeKind.calculation, (r) {
+    final e = r.pick(periodicTable.where((e) => e.group != null && e.group! >= 13 && e.z != 2 && e.z <= 54).toList());
+    final g = e.group!;
+    return numberQuestion(
+      prompt: px('{0} is in column {1} of the periodic table. How many outer electrons does it have?', [e.name, g]),
+      answer: (g - 10).toDouble(),
+      unit: '',
+      relTolerance: 0.001,
+      formula: Formula(r'n = \text{column} - 10', const Quantity('n'), const [Quantity(r'\text{column}')], (x) => x[0] - 10, example: [g.toDouble()]),
+      mistakes: [
+        Mistake(g.toDouble(), px('That is the column number. For columns 13 to 18, take away the 10 middle columns.')),
+        Mistake((18 - g).toDouble(), px('That is how many are **missing** from a full shell of 8.')),
+      ],
+      solution: tex(r'#0 - 10 = #1', [g, g - 10]),
+    );
+  }),
 
   // ───────────────────────────── Shapes ─────────────────────────────
   PracticeTemplate(
@@ -174,6 +238,37 @@ final reactionQuestions = <PracticeTemplate>[
             ],
             solution: tex(r'2\,\text{H}_2 + \text{O}_2 \to 2\,\text{H}_2\text{O}'),
           )),
+
+  PracticeTemplate('balancing.which', 'balancing', PracticeKind.theory, (r) {
+    final p = r.pick(reactionPresets.where((p) => p.level < 2).toList());
+    final e = p.equation;
+    String write(List<int> k) {
+      String side(int from, int to) => [for (var i = from; i < to; i++) '${k[i] == 1 ? '' : '${k[i]} '}${e.all[i]}'].join(' + ');
+      return '${side(0, e.left.length)} → ${side(e.left.length, k.length)}';
+    }
+
+    // Wrong answers: one number changed, never balanced by accident.
+    final wrong = <String, List<int>>{};
+    final ones = List.filled(e.all.length, 1);
+    if (!e.balanced(ones)) wrong[write(ones)] = ones;
+    while (wrong.length < 3) {
+      final k = [...e.answer];
+      final i = r.nextInt(k.length);
+      k[i] = math.max(1, k[i] + r.pick([-1, 1, 2]));
+      if (!e.balanced(k)) wrong[write(k)] = k;
+    }
+    return choiceQuestion(
+      r,
+      prompt: px('{0}. Which equation is balanced?', [p.title]),
+      correct: Choice(write(e.answer), why: px('Every element has the same number of atoms on both sides.')),
+      wrong: [
+        for (final w in wrong.entries)
+          if (e.tally(w.value).entries.firstWhere((x) => x.value.$1 != x.value.$2) case final bad)
+            Choice(w.key, why: px('Count {0}: {1} on the left, but {2} on the right.', [bad.key, bad.value.$1, bad.value.$2])),
+      ],
+      solution: '${write(e.answer)}\n\n${[for (final t in e.tally(e.answer).entries) '${t.key}: ${t.value.$1} = ${t.value.$2}'].join(', ')}',
+    );
+  }),
 
   // ───────────────────────────── Moles ─────────────────────────────
   PracticeTemplate('limiting.moles', 'limiting', PracticeKind.calculation, (r) {

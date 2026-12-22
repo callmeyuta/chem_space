@@ -58,7 +58,6 @@ const molH2O = MoleculeSketch([('H', -1.05, 0.75), ('H', 1.05, 0.75), ('O', 0, -
 const molNH3 = MoleculeSketch([('H', -1.15, 0.6), ('H', 1.15, 0.6), ('N', 0, -0.2), ('H', 0, 1.0)]);
 const molCH4 = MoleculeSketch([('H', 0, -1.3), ('H', -1.25, 0.4), ('H', 1.25, 0.4), ('C', 0, 0), ('H', 0.1, 1.1)]);
 const molCO2 = MoleculeSketch([('O', -1.6, 0), ('O', 1.6, 0), ('C', 0, 0)]);
-const molFe = MoleculeSketch([('Fe', 0, 0)]);
 const molFe2O3 = MoleculeSketch([('O', -1.7, 0.5), ('O', 1.7, 0.5), ('Fe', -0.95, -0.45), ('Fe', 0.95, -0.45), ('O', 0, 0.6)]);
 const molMg = MoleculeSketch([('Mg', 0, 0)]);
 const molMgO = MoleculeSketch([('Mg', -0.8, 0), ('O', 0.8, 0)]);

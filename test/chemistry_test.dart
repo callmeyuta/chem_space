@@ -2,8 +2,10 @@ import 'dart:math' as math;
 
 import 'package:chem_space/chem/chemistry.dart';
 import 'package:chem_space/chem/elements.dart';
+import 'package:chem_space/chem/equation.dart';
+import 'package:chem_space/chem/periodic.dart';
 import 'package:chem_space/visualizers/atom_labs.dart';
-import 'package:chem_space/visualizers/reaction_labs.dart';
+import 'package:chem_space/visualizers/balance_lab.dart';
 import 'package:chem_space/visualizers/solution_labs.dart';
 import 'package:chem_space/visualizers/view3d.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -69,24 +71,104 @@ void main() {
     expect(conc.voltage, closeTo(0.0888, 1e-3));
   });
 
-  test('every reaction: the stored answer balances, and is the simplest one', () {
-    for (final r in Reaction.values) {
-      expect(r.balanced(r.answer), isTrue, reason: r.title);
-      expect(r.balanced(List.filled(r.all.length, 1)), isFalse, reason: r.title);
-      expect(r.answer.reduce((a, b) => a.gcd(b)), 1, reason: r.title);
+  test('periodic table: 118 elements in the right places', () {
+    expect(periodicTable.length, 118);
+    expect({for (final e in periodicTable) e.symbol}.length, 118);
+    expect({for (final e in periodicTable) e.name}.length, 118);
+    expect({for (final e in periodicTable) e.cell}.length, 118, reason: 'two elements share a box');
+    for (final (i, e) in elements.indexed) {
+      expect((periodicTable[i].symbol, periodicTable[i].name), (e.symbol, e.name));
+    }
+    const known = {
+      'Fe': (26, 8, 4), 'Br': (35, 17, 4), 'Ag': (47, 11, 5), 'Sn': (50, 14, 5), 'I': (53, 17, 5), 'Hf': (72, 4, 6), //
+      'W': (74, 6, 6), 'Au': (79, 11, 6), 'Pb': (82, 14, 6), 'Rn': (86, 18, 6), 'Rf': (104, 4, 7), 'Og': (118, 18, 7),
+    };
+    known.forEach((s, v) => expect((elementBySymbol[s]!.z, elementBySymbol[s]!.group, elementBySymbol[s]!.period), v, reason: s));
+    expect((elementBySymbol['U']!.z, elementBySymbol['La']!.cell, elementBySymbol['Lu']!.cell, elementBySymbol['Lr']!.cell), (92, (3, 8), (17, 8), (17, 9)));
+    final counts = {for (final t in ElementType.values) t: periodicTable.where((e) => e.type == t).length};
+    expect(counts.values.toList(), [6, 6, 35, 8, 6, 7, 5, 6, 15, 15, 9]);
+    expect(periodicTable.where((e) => e.state == 'Liquid').map((e) => e.symbol), ['Br', 'Hg']);
+    expect(periodicTable.where((e) => e.state == 'Gas').length, 11);
+    // Outer electrons agree with the shell model of the atom lesson.
+    for (final e in periodicTable.take(20)) {
+      expect(e.outer, electronShells(e.z).last, reason: e.symbol);
     }
   });
 
-  test('drawn molecules contain the atoms in their formula', () {
-    const sub = {'₂': '2', '₃': '3', '₄': '4', '₈': '8'};
-    for (final s in Reaction.values.expand((r) => r.all)) {
-      final plain = s.formula.split('').map((x) => sub[x] ?? x).join();
-      final want = <String, int>{};
-      for (final m in RegExp(r'([A-Z][a-z]?)(\d*)').allMatches(plain)) {
-        want[m[1]!] = m[2]!.isEmpty ? 1 : int.parse(m[2]!);
+  test('memory tricks: every word fits its symbol, and the order is right', () {
+    for (final t in memoryTricks) {
+      for (final (s, w) in t.words) {
+        expect(elementBySymbol, contains(s));
+        expect(w[0].toUpperCase(), s[0], reason: '$s: $w');
+        if (s.length > 1 && t.sentence) expect(w.toLowerCase().substring(1), contains(s[1]), reason: '$s: $w');
       }
-      expect(s.molecule.count, want, reason: s.formula);
     }
+    List<int> z(String title) => [for (final w in memoryTricks.firstWhere((t) => t.title == title).words) elementBySymbol[w.$1]!.z];
+    List<int> range(int a, int b) => [for (var i = a; i <= b; i++) i];
+    expect(z('Elements 1–10'), range(1, 10));
+    expect(z('Elements 11–20'), range(11, 20));
+    expect(z('Row 4 transition metals'), range(21, 30));
+    List<int> all(ElementType t) => [for (final e in periodicTable) if (e.type == t) e.z];
+    expect(z('Alkali metals'), all(ElementType.alkali));
+    expect(z('Alkaline earth metals'), all(ElementType.alkalineEarth));
+    expect(z('Halogens'), [...all(ElementType.halogen), 117]);
+    expect(z('Noble gases'), all(ElementType.noble));
+    expect(z('Metalloids'), all(ElementType.metalloid));
+  });
+
+  test('equations: textbook answers', () {
+    const answers = {
+      'Water': [2, 1, 2], 'Ammonia': [1, 3, 2], 'Table salt': [2, 1, 2], 'Hydrogen peroxide': [2, 2, 1], 'Burning methane': [1, 2, 1, 2], //
+      'Rusting': [4, 3, 2], 'Zinc in acid': [1, 2, 1, 1], 'Thermite': [1, 2, 1, 2], 'Iron from ore': [1, 3, 2, 3], 'Neutralising acid': [2, 1, 1, 2],
+      'Oxygen from a solid': [2, 2, 3], 'Burning propane': [1, 5, 3, 4], 'Photosynthesis': [6, 6, 1, 6], 'Burning octane': [2, 25, 16, 18],
+      'Burning ammonia': [4, 5, 4, 6], 'Aluminium in acid': [2, 3, 1, 3], 'Copper in nitric acid': [3, 8, 3, 2, 4], 'Burning magnesium': [2, 1, 2],
+    };
+    expect(reactionPresets.map((p) => p.title).toSet(), answers.keys.toSet());
+    for (final p in reactionPresets) {
+      expect(p.equation.answer, answers[p.title], reason: p.title);
+      expect(p.equation.balanced(p.equation.answer), isTrue, reason: p.title);
+      expect(p.equation.balanced(List.filled(p.equation.all.length, 1)), isFalse, reason: '${p.title} is already balanced');
+    }
+    // Typed in different ways, and a famously hard one.
+    expect(Equation.parse('2 H₂ + O₂ → H₂O').answer, [2, 1, 2]);
+    expect(Equation.parse('Ca(OH)2+HCl=CaCl2+H2O').answer, [1, 2, 1, 2]);
+    expect(Equation.parse('KMnO4 + HCl -> KCl + MnCl2 + H2O + Cl2').answer, [2, 16, 2, 2, 8, 5]);
+    expect(parseFormula('Al2(SO4)3'), {'Al': 2, 'S': 3, 'O': 12});
+  });
+
+  test('hints always lead to the answer, from any starting point', () {
+    final r = math.Random(1);
+    for (final p in reactionPresets) {
+      for (var run = 0; run < 40; run++) {
+        var k = [for (final _ in p.equation.all) run == 0 ? 1 : 1 + r.nextInt(12)];
+        for (var step = 0; step <= k.length; step++) {
+          final h = p.equation.hint(k);
+          if (h == null) break;
+          expect(k[h.species], isNot(h.number), reason: '${p.title}: a hint that changes nothing');
+          k = [...k]..[h.species] = h.number;
+        }
+        expect(k, p.equation.answer, reason: p.title);
+      }
+    }
+  });
+
+  test('bad equations get a clear message, never a crash', () {
+    const bad = {
+      '': 'arrow', 'H2 + O2': 'arrow', 'H2 + -> H2O': 'missing', 'H2 -> ': 'missing', 'h2 + O2 -> H2O': 'capital', 'Xx + O2 -> XxO2': 'no element', //
+      'H2 + O2 -> CO2': 'only on the', 'Ca(OH2 -> CaO + H2O': 'never closed', 'CaOH)2 -> CaO': 'too many', 'H2O -> H2O': 'twice', 'H0 -> H2': '1 to 99',
+      'CO2 + C2O4 -> C3O5': 'whole numbers', 'H2O2 + H2 + O2 -> H2O': 'many different', 'C100H2 -> C + H2': '1 to 99', '() -> H2': 'empty',
+      'H2 -> H2* ': 'can\'t be used', 'H999999999999999999999999 -> H2': '1 to 99',
+    };
+    bad.forEach((text, part) => expect(() => Equation.parse(text), throwsA(isA<EquationError>().having((e) => e.message, 'message', contains(part))), reason: text));
+  });
+
+  test('drawn molecules contain the atoms in their formula', () {
+    for (final p in reactionPresets) {
+      for (final (i, f) in p.equation.all.indexed) {
+        expect(sketchFor(f, p.equation.atoms[i]).count, p.equation.atoms[i], reason: f);
+      }
+    }
+    expect(sketchFor('x', {'C': 20, 'H': 30, 'O': 10}).atoms.length, 60);
   });
 
   test('limiting reactant: 4 g of hydrogen with 48 g of oxygen', () {
