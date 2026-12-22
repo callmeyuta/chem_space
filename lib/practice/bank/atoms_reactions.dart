@@ -83,12 +83,13 @@ final atomQuestions = <PracticeTemplate>[
   PracticeTemplate('periodic.family', 'periodic', PracticeKind.theory, (r) {
     final families = [
       for (final t in [ElementType.alkali, ElementType.alkalineEarth, ElementType.halogen, ElementType.noble])
-        periodicTable.where((e) => e.type == t && e.z <= 56).toList(),
+        // Not helium: it has 2 outer electrons, the rest of its column 8.
+        periodicTable.where((e) => e.type == t && e.z <= 56 && e.z != 2).toList(),
     ];
     final f = r.pick(families);
     final two = ([...f]..shuffle(r)).take(2).toList();
     final a = two[0], b = two[1];
-    final others = periodicTable.where((e) => e.z <= 56 && e.type != a.type).toList()..shuffle(r);
+    final others = periodicTable.where((e) => e.z <= 56 && e.group != a.group).toList()..shuffle(r);
     return choiceQuestion(
       r,
       prompt: px('Which element behaves most like {0}?', [a.name.toLowerCase()]),

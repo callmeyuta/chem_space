@@ -51,7 +51,7 @@ class _PhLabState extends State<PhLab> {
             onPressed: logC <= -8 ? null : () => setState(() => logC = math.max(-8, logC - 1)),
             icon: const Icon(Icons.water_drop_outlined),
             label: Text(tl('Dilute 10 times'))),
-        OutlinedButton(onPressed: logC >= 0 ? null : () => setState(() => logC = math.min(0, logC + 1)), child: Text(tl('Make 10 times stronger'))),
+        OutlinedButton(onPressed: logC >= 0 ? null : () => setState(() => logC = math.min(0, logC + 1)), child: Text(tl('Make 10 times more concentrated'))),
       ]),
       readouts: [
         Readout('pH', fmt(ph, 2), color: phColor(ph)),
@@ -150,6 +150,16 @@ class _PhPainter extends CustomPainter {
 
 // ───────────────────────────── Titration ─────────────────────────────
 
+/// How well an indicator suits a titration.
+enum IndicatorFit {
+  good('works well here'),
+  usable('usable, but not ideal'),
+  wrong('changes at the wrong time');
+
+  const IndicatorFit(this.text);
+  final String text;
+}
+
 enum Indicator {
   methylOrange('Methyl orange', 3.1, 4.4, Color(0xFFEF4444), Color(0xFFFACC15)),
   bromothymol('Bromothymol blue', 6.0, 7.6, Color(0xFFEAB308), Color(0xFF2563EB)),
@@ -159,6 +169,14 @@ enum Indicator {
   final String label;
   final double from, to;
   final Color acid, base;
+
+  /// Good when the whole colour change happens within ±2 % of the equivalence volume,
+  /// usable when only part of it does.
+  IndicatorFit fit(Titration t) {
+    final before = t.ph(t.equivalence * 0.98), after = t.ph(t.equivalence * 1.02);
+    if (from >= before && to <= after) return IndicatorFit.good;
+    return to >= before && from <= after ? IndicatorFit.usable : IndicatorFit.wrong;
+  }
 
   Color at(double ph) => Color.lerp(acid, base, ((ph - from) / (to - from)).clamp(0.0, 1.0))!;
 }
@@ -181,8 +199,7 @@ class _TitrationLabState extends State<TitrationLab> {
     final t = Titration(weak: weak, ca: ca, va: va, cb: cb);
     final ph = t.ph(vb), eq = t.equivalence, phEq = t.ph(eq);
     final ratio = vb / eq;
-    // Does the indicator change within ±2 % of the equivalence volume?
-    final good = t.ph(eq * 0.98) <= indicator.to && t.ph(eq * 1.02) >= indicator.from;
+    final fit = indicator.fit(t);
     return LabLayout(
       canvas: CanvasBox(aspectRatio: 4 / 3, painter: _TitrationPainter(t, vb, ph, indicator, c)),
       toolbar: Wrap(spacing: 8, runSpacing: 4, children: [
@@ -196,7 +213,7 @@ class _TitrationLabState extends State<TitrationLab> {
         Readout(tl('Equivalence volume'), fmt(eq, 1), unit: 'mL', color: c.good),
         Readout(tl('pH at equivalence'), fmt(phEq, 2), color: c.good),
         Readout(tl('Acid neutralised'), fmt(math.min(1, ratio) * 100, 0), unit: '%'),
-        Readout(tl('This indicator'), good ? tl('works here') : tl('changes at the wrong time'), color: good ? c.good : c.danger),
+        Readout(tl('This indicator'), tl(fit.text), color: switch (fit) { IndicatorFit.good => c.good, IndicatorFit.usable => c.accent, IndicatorFit.wrong => c.danger }),
       ],
       controls: [
         ChoiceRow<bool>(label: tl('Acid in the flask'), value: weak, options: {false: 'HCl (${tl('strong')})', true: 'CH₃COOH (${tl('weak')})'},

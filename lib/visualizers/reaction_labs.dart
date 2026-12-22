@@ -186,7 +186,7 @@ class _RateLabState extends State<RateLab> with SingleTickerProviderStateMixin {
       toolbar: Row(children: [PlaybackBar(clock: clock)]),
       readouts: [
         Readout(tl('Rate constant k'), fmt(k, 3), unit: 's⁻¹', color: c.primary),
-        Readout(tl('Enough energy to react'), fmt(100 * math.exp(-barrier * 1000 / (gasR * t)), 2), unit: '%', color: c.accent),
+        Readout(tl('Enough energy to react'), fmt(100 * fractionAbove(barrier, t), 2), unit: '%', color: c.accent),
         Readout(tl('Starting rate k[A]₀'), fmt(k * a0, 3), unit: 'mol/(L·s)'),
         Readout(tl('Half-life ln 2 / k'), fmt(math.ln2 / k, 1), unit: 's', color: c.good),
       ],
@@ -265,6 +265,24 @@ class _RatePainter extends CustomPainter {
         ..lineTo(g.rect.right, g.rect.bottom)
         ..close();
       canvas.drawPath(shade, fillPaint(c.accent.withValues(alpha: 0.6)));
+
+      // The real tail is thin, so it is drawn again, magnified. The factor depends only on Eₐ,
+      // so heating visibly makes the tail grow.
+      final zoom = const [100, 50, 20, 10, 5, 2, 1].firstWhere((m) => boltzmannEnergy(barrier, 600) * m <= 0.2, orElse: () => 1);
+      if (zoom > 1) {
+        final big = [for (final p in tail) Offset(p.dx, p.dy * zoom)];
+        final area = Path()..moveTo(g.map(big.first.dx, 0).dx, g.rect.bottom);
+        for (final p in big) {
+          final o = g.map(p.dx, p.dy);
+          area.lineTo(o.dx, o.dy);
+        }
+        area
+          ..lineTo(g.rect.right, g.rect.bottom)
+          ..close();
+        canvas.drawPath(area, fillPaint(c.accent.withValues(alpha: 0.28)));
+        g.plot(canvas, big, strokePaint(c.accent, 1.4), dashed: true);
+        drawText(canvas, tl('tail drawn {0} times taller', [zoom]), Offset(g.rect.right - 5, g.rect.top + 56), color: c.accent, size: 10, anchor: Alignment.topRight);
+      }
     }
     g.plot(canvas, now, strokePaint(c.danger, 2.4));
     final bx = g.map(barrier, 0).dx;

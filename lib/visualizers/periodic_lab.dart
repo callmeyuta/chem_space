@@ -109,27 +109,38 @@ class _PeriodicLabState extends State<PeriodicLab> {
 
   void _tap(Offset at, Size size) {
     for (final e in periodicTable) {
-      if (!_TablePainter.cellOf(e, size).contains(at)) continue;
-      setState(() {
-        switch (mode) {
-          case _Mode.types || _Mode.remember:
-            z = e.z;
-            only = null; // show this element, not the type picked before
-          case _Mode.find:
-            if (!pool.has(e)) return; // a greyed-out box is not a guess
-            final t = periodicTable[target - 1];
-            _answer(
-                e.z == target,
-                tl('Yes! {0} is {1}, number {2}.', [t.name, t.symbol, t.z]),
-                tries >= 1
-                    ? tl('That is {0}. {1} is the one with the bright frame. Tap it.', [e.name, t.name])
-                    : tl('That is {0}. Hint: {1}', [e.name, _where(t)]));
-          case _Mode.name:
-            break;
-        }
-      });
-      return;
+      if (_TablePainter.cellOf(e, size).contains(at)) return _pick(e);
     }
+  }
+
+  void _pick(TableElement e) {
+    setState(() {
+      switch (mode) {
+        case _Mode.types || _Mode.remember:
+          z = e.z;
+          only = null; // show this element, not the type picked before
+        case _Mode.find:
+          if (!pool.has(e)) return; // a greyed-out box is not a guess
+          final t = periodicTable[target - 1];
+          _answer(
+              e.z == target,
+              tl('Yes! {0} is {1}, number {2}.', [t.name, t.symbol, t.z]),
+              tries >= 1
+                  ? tl('That is {0}. {1} is the one with the bright frame. Tap it.', [e.name, t.name])
+                  : tl('That is {0}. Hint: {1}', [e.name, _where(t)]));
+        case _Mode.name:
+          break;
+      }
+    });
+  }
+
+  /// What a screen reader says for one box. Never gives away what is hidden on screen.
+  String _boxLabel(TableElement e) {
+    final hidden = mode == _Mode.find && hideSymbols ||
+        mode == _Mode.remember && hideWords && memoryTricks[trick].words.any((w) => w.$1 == e.symbol);
+    if (!hidden) return '${e.name}, ${e.symbol}, ${e.z}';
+    final (col, row) = e.cell;
+    return tl('Column {0}, row {1}', [col, row]);
   }
 
   String _where(TableElement t) =>
@@ -151,15 +162,40 @@ class _PeriodicLabState extends State<PeriodicLab> {
     final e = sel;
     final game = mode == _Mode.find || mode == _Mode.name;
     return LabLayout(
-      canvas: Builder(
-        builder: (ctx) => MouseRegion(
-          cursor: mode == _Mode.name ? MouseCursor.defer : SystemMouseCursors.click,
-          child: GestureDetector(
-            onTapUp: (d) => _tap(d.localPosition, (ctx.findRenderObject()! as RenderBox).size),
-            child: CanvasBox(aspectRatio: 1.62, painter: _TablePainter(this, c)),
+      canvas: Stack(children: [
+        Builder(
+          builder: (ctx) => MouseRegion(
+            cursor: mode == _Mode.name ? MouseCursor.defer : SystemMouseCursors.click,
+            child: GestureDetector(
+              // Without this, the browser reports a quick click as "the whole drawing was pressed",
+              // which Flutter turns into a tap on its middle: palladium, whatever was clicked.
+              excludeFromSemantics: true,
+              onTapUp: (d) => _tap(d.localPosition, (ctx.findRenderObject()! as RenderBox).size),
+              child: CanvasBox(aspectRatio: 1.62, painter: _TablePainter(this, c)),
+            ),
           ),
         ),
-      ),
+        // Every box is its own button for screen readers (and for the browser's clicks).
+        if (mode != _Mode.name)
+          Positioned.fill(
+            child: LayoutBuilder(
+              builder: (context, box) => Stack(children: [
+                for (final x in periodicTable)
+                  Positioned.fromRect(
+                    rect: _TablePainter.cellOf(x, box.biggest),
+                    child: Semantics(
+                      container: true,
+                      button: true,
+                      selected: !game && x.z == z,
+                      label: _boxLabel(x),
+                      onTap: () => _pick(x),
+                      child: const SizedBox.expand(),
+                    ),
+                  ),
+              ]),
+            ),
+          ),
+      ]),
       readouts: game
           ? [
               Readout(tl('Right first time'), '$right / $asked', color: c.good),

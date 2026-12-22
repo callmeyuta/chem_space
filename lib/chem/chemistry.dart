@@ -108,6 +108,18 @@ double boltzmannEnergy(double eKj, double t) {
   return 2 * math.sqrt(eKj / math.pi) * math.pow(1 / rt, 1.5) * math.exp(-eKj / rt);
 }
 
+/// Share (0–1) of molecules with more than [eKj] kJ/mol at temperature [t]: the area under
+/// [boltzmannEnergy] to the right of [eKj].
+double fractionAbove(double eKj, double t) {
+  const n = 400;
+  final step = 40 * gasR * t / 1000 / n; // beyond 40 RT nothing is left
+  var sum = 0.0;
+  for (var i = 0; i < n; i++) {
+    sum += boltzmannEnergy(eKj + (i + 0.5) * step, t);
+  }
+  return sum * step;
+}
+
 /// N₂O₄ ⇌ 2 NO₂. ΔH° = +57.2 kJ/mol, K_p(298 K) = 0.148.
 class No2Equilibrium {
   static const dH = 57200.0;

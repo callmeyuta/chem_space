@@ -100,7 +100,7 @@ final List<Topic> topics = [
         'Many medicines work by having the right shape to fit a protein.',
     keywords: const ['VSEPR', 'bond angle', 'lone pair', 'tetrahedral', 'linear', 'bent', 'polar', 'geometry'],
     assumptions: const [
-      'Angles for CH₄, NH₃, H₂O and SO₂ are the measured ones. Shapes with five or six domains are drawn with ideal 90° and 120° angles.',
+      'Angles are measured ones for the example molecule shown. Another molecule with the same shape can differ by a few degrees.',
       'VSEPR works well for main-group atoms, and poorly for many transition metals.',
       'Bonds are all drawn the same length. In PCl₅, for example, the two upright bonds are really a little longer.',
       'Double bonds are drawn as single sticks.',
@@ -249,8 +249,8 @@ final List<Topic> topics = [
     keywords: const ['Arrhenius', 'kinetics', 'catalyst', 'half-life', 'collision', 'Maxwell-Boltzmann', 'first order'],
     assumptions: const [
       'First-order reaction A → B with nothing going backwards.',
-      'Eₐ and A are kept small so that the shaded part is big enough to see. Many real barriers are 50 to 100 kJ/mol.',
-      'The shaded area shows molecules with enough energy. The formula\'s factor e^(−Eₐ/RT) follows it closely, but is not exactly equal.',
+      'Eₐ and A are kept small so that the reaction runs in seconds. Many real barriers are 50 to 100 kJ/mol, and far fewer molecules get over them. Even here the tail is thin, so the graph also draws it magnified.',
+      'The shaded share is not the same number as the formula\'s factor e^(−Eₐ/RT). At 350 K and 15 kJ/mol the share is 1.6 % and the factor 0.6 %. Both grow in a similar way when you heat the mixture.',
       'The reaction neither heats nor cools the mixture here.',
     ],
     code: const CodeExample(

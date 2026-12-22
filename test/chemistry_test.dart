@@ -4,6 +4,8 @@ import 'package:chem_space/chem/chemistry.dart';
 import 'package:chem_space/chem/elements.dart';
 import 'package:chem_space/chem/equation.dart';
 import 'package:chem_space/chem/periodic.dart';
+import 'package:chem_space/practice/bank.dart';
+import 'package:chem_space/practice/question.dart';
 import 'package:chem_space/visualizers/atom_labs.dart';
 import 'package:chem_space/visualizers/balance_lab.dart';
 import 'package:chem_space/visualizers/solution_labs.dart';
@@ -255,5 +257,69 @@ void main() {
     expect(minus.every((v) => v.z <= 0), isTrue);
     expect(plus.length / minus.length, closeTo(1, 0.15));
     expect(orbitalCloud(Orbital.s1, 1).$2, isEmpty);
+  });
+
+  // Each of these once said one thing in one place and something else in another.
+  group('the app agrees with itself:', () {
+    test('every angle in a drawn molecule is one the lesson states', () {
+      for (final e in VseprShape.all.entries) {
+        final bonds = vseprDirections(e.key.$1, e.key.$2).$1;
+        final stated = [for (final m in RegExp(r'[\d.]+').allMatches(e.value.angles)) double.parse(m[0]!)];
+        for (var i = 0; i < bonds.length; i++) {
+          for (var j = i + 1; j < bonds.length; j++) {
+            final a = angleBetween(bonds[i], bonds[j]);
+            if (a > 165) continue; // across the molecule
+            expect(stated.any((s) => (s - a).abs() < 1), isTrue, reason: '${e.value.example}: drawn $a, stated ${e.value.angles}');
+          }
+        }
+        for (final s in stated) {
+          expect([for (var i = 0; i < bonds.length; i++) for (var j = 0; j < i; j++) angleBetween(bonds[i], bonds[j])].any((a) => (s - a).abs() < 1), isTrue,
+              reason: '${e.value.example}: $s° is stated but not drawn');
+        }
+      }
+    });
+
+    test('titration lab and quiz recommend the same indicator', () {
+      const ethanoic = Titration(weak: true, ca: 0.1, va: 25, cb: 0.1);
+      expect(Indicator.phenolphthalein.fit(ethanoic), IndicatorFit.good);
+      expect(Indicator.bromothymol.fit(ethanoic), IndicatorFit.usable);
+      expect(Indicator.methylOrange.fit(ethanoic), IndicatorFit.wrong);
+      final q = practiceBank.firstWhere((t) => t.id == 'titration.indicator').make(math.Random(1)).answer as ChoiceAnswer;
+      for (final (i, choice) in q.choices.indexed) {
+        final named = Indicator.values.where((x) => choice.text.startsWith(x.label));
+        if (named.isNotEmpty) expect(i == q.correct, named.single.fit(ethanoic) == IndicatorFit.good, reason: choice.text);
+      }
+      // Phenolphthalein is never called wrong in this lab, whatever the sliders say.
+      for (final weak in [true, false]) {
+        for (final ca in [0.02, 0.05, 0.2]) {
+          for (final cb in [0.05, 0.1, 0.2]) {
+            expect(Indicator.phenolphthalein.fit(Titration(weak: weak, ca: ca, va: 25, cb: cb)), isNot(IndicatorFit.wrong));
+          }
+        }
+      }
+    });
+
+    test('share of molecules above the barrier matches the exact formula', () {
+      // erfc(√x) + 2√(x/π)·e^(−x), with x = Eₐ/RT, worked out separately.
+      expect(fractionAbove(15, 300), closeTo(0.0073, 1e-4));
+      expect(fractionAbove(15, 350), closeTo(0.0161, 1e-4));
+      expect(fractionAbove(15, 400), closeTo(0.0290, 1e-4));
+      expect(fractionAbove(1e-6, 350), closeTo(1, 5e-3)); // nearly every molecule has more than no energy
+    });
+
+    test('family question: the right answer shares the column and the outer electrons, the wrong ones do not', () {
+      final t = practiceBank.firstWhere((t) => t.id == 'periodic.family');
+      TableElement named(String n) => periodicTable.firstWhere((e) => e.name.toLowerCase() == n.toLowerCase());
+      for (var seed = 0; seed < 400; seed++) {
+        final q = t.make(math.Random(seed));
+        final asked = named(q.prompt.split('like ').last.replaceAll('?', ''));
+        final a = q.answer as ChoiceAnswer;
+        for (final (i, choice) in a.choices.indexed) {
+          final e = named(choice.text);
+          expect(e.group == asked.group, i == a.correct, reason: '${q.prompt} ${choice.text}');
+          if (i == a.correct) expect(e.outer, asked.outer, reason: '${q.prompt} ${choice.text}');
+        }
+      }
+    });
   });
 }

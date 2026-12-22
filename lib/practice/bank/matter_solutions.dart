@@ -237,7 +237,7 @@ final solutionQuestions = <PracticeTemplate>[
             correct: Choice(px('Phenolphthalein (changes at pH 8.2–10)'), why: px('Its colour change falls right on the steep part of the curve.')),
             wrong: [
               Choice(px('Methyl orange (changes at pH 3.1–4.4)'), why: px('It would change while most of the acid is still there.')),
-              Choice(px('Bromothymol blue (changes at pH 6.0–7.6)'), why: px('Close, but it starts to change a little too early, before the steep part.')),
+              Choice(px('Bromothymol blue (changes at pH 6.0–7.6)'), why: px('Usable, but not the best: it starts to change a little too early, before the steep part.')),
               Choice(px('Any of them: they all show when it is neutral'), why: px('Each changes at its own pH, and this equivalence point is not at pH 7.')),
             ],
             solution: px('Choose an indicator whose range lies on the steep jump, around the pH at equivalence.'),

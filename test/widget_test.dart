@@ -10,6 +10,7 @@ import 'package:chem_space/visualizers/balance_lab.dart';
 import 'package:chem_space/widgets/controls.dart';
 import 'package:chem_space/widgets/tex.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_math_fork/flutter_math.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -122,6 +123,48 @@ void main() {
     await tester.pump();
     expect(find.textContaining('1 / 1', findRichText: true), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('periodic table: with accessibility on, a press selects the box that was pressed', (tester) async {
+    // The website always runs with accessibility on, and browsers then report clicks as presses on a
+    // labelled part of the page. One big pressable drawing meant every click chose its middle.
+    screen(tester, const Size(1400, 1400));
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(MaterialApp(home: TopicScreen(topic: topics.firstWhere((t) => t.id == 'periodic'))));
+    final canvas = tester.getRect(find.byType(CanvasBox));
+    String shown() => tester
+        .widgetList<ReadoutBar>(find.byType(ReadoutBar))
+        .expand((b) => b.items)
+        .firstWhere((r) => r.label == 'Element')
+        .value;
+    for (final e in periodicTable) {
+      final box = find.bySemanticsLabel('${e.name}, ${e.symbol}, ${e.z}');
+      expect(tester.getRect(box).width, lessThan(canvas.width / 17), reason: e.name);
+      tester.semantics.tap(find.semantics.byLabel('${e.name}, ${e.symbol}, ${e.z}'));
+      await tester.pump();
+      expect(shown(), '${e.name} (${e.symbol})');
+    }
+    // A real tap still works too, and nothing pressable covers the whole drawing.
+    await tapElement(tester, 'Mn');
+    expect(shown(), 'Manganese (Mn)');
+    expect(tester.getSemantics(find.byType(CanvasBox)).getSemanticsData().hasAction(SemanticsAction.tap), isFalse);
+
+    // In the game with hidden symbols, the labels must not give the answer away.
+    await tester.tap(find.text('Game: find it'));
+    await tester.pump();
+    await tester.tap(find.text('Hide the symbols'));
+    await tester.pump();
+    expect(find.bySemanticsLabel('Sodium, Na, 11'), findsNothing);
+    expect(find.bySemanticsLabel('Column 1, row 3'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('rates: the percentage shown is the shaded area', (tester) async {
+    screen(tester, const Size(1400, 1400));
+    await tester.pumpWidget(MaterialApp(home: TopicScreen(topic: topics.firstWhere((t) => t.id == 'rates'))));
+    final shown = tester.widgetList<ReadoutBar>(find.byType(ReadoutBar)).expand((b) => b.items).firstWhere((r) => r.label == 'Enough energy to react');
+    expect(double.parse(shown.value), closeTo(1.61, 0.01));
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('balancing lab: hints solve it, and typed equations work', (tester) async {

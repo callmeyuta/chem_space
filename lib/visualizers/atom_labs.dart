@@ -130,7 +130,7 @@ class VseprShape {
   final String name, example, center, outer, angles;
   final bool polar;
 
-  /// Measured bond angle, when it differs from the ideal one because of lone pairs.
+  /// Measured bond angle, for the shapes where one angle is enough to draw it.
   final double? angle;
 
   static const all = <(int, int), VseprShape>{
@@ -141,11 +141,11 @@ class VseprShape {
     (3, 1): VseprShape('Trigonal pyramidal', 'NH₃', 'N', 'H', '107°', true, 107),
     (2, 2): VseprShape('Bent', 'H₂O', 'O', 'H', '104.5°', true, 104.5),
     (5, 0): VseprShape('Trigonal bipyramidal', 'PCl₅', 'P', 'Cl', '90° and 120°', false),
-    (4, 1): VseprShape('Seesaw', 'SF₄', 'S', 'F', 'about 87° and 102°', true),
+    (4, 1): VseprShape('Seesaw', 'SF₄', 'S', 'F', 'about 88° and 102°', true),
     (3, 2): VseprShape('T-shaped', 'ClF₃', 'Cl', 'F', '87.5°', true),
     (2, 3): VseprShape('Linear', 'XeF₂', 'Xe', 'F', '180°', false),
     (6, 0): VseprShape('Octahedral', 'SF₆', 'S', 'F', '90°', false),
-    (5, 1): VseprShape('Square pyramidal', 'BrF₅', 'Br', 'F', 'about 85°', true),
+    (5, 1): VseprShape('Square pyramidal', 'BrF₅', 'Br', 'F', 'about 85° and 90°', true),
     (4, 2): VseprShape('Square planar', 'XeF₄', 'Xe', 'F', '90°', false),
   };
 
@@ -170,6 +170,13 @@ Vec3 _dir(double polarDeg, double aroundDeg) {
       // Three equal bonds with angle θ between them lean α away from the axis: sin²α = ⅔(1 − cos θ).
       final lean = rad2deg(math.asin(math.sqrt(2 / 3 * (1 - math.cos(deg2rad(angle!))))));
       return ([for (final k in [0, 120, 240]) _dir(180 - lean, k + 30.0)], [_dir(0, 0)]);
+    // Measured shapes: every bond leans a little away from the lone pairs.
+    case (4, 1):
+      return ([_dir(90, 129.2), _dir(90, 230.8), _dir(3.5, 180), _dir(176.5, 180)], [_dir(90, 0)]);
+    case (3, 2):
+      return ([_dir(90, 240), _dir(2.5, 240), _dir(177.5, 240)], [_dir(90, 0), _dir(90, 120)]);
+    case (5, 1):
+      return ([_dir(180, 0), for (final k in [0, 90, 180, 270]) _dir(95, k.toDouble())], [_dir(0, 0)]);
   }
   final flat = [for (final k in [0, 120, 240]) _dir(90, k.toDouble())];
   final sites = switch (bonds + lone) {
