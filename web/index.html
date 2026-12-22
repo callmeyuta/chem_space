@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!--
+    If you are serving your web app in a path other than the root, change the
+    href value below to reflect the base path you are serving from.
+
+    The path provided below has to start and end with a slash "/" in order for
+    it to work correctly.
+
+    For more details:
+    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
+
+    This is a placeholder for base href that will be replaced by the value of
+    the `--base-href` argument provided to `flutter build`.
+  -->
+  <base href="$FLUTTER_BASE_HREF">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="description" content="Chem Space: interactive visual aids for learning chemistry, from atoms to electrochemistry.">
+
+  <!-- iOS meta tags & icons -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="Chem Space">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="favicon.png"/>
+
+  <title>Chem Space</title>
+  <link rel="manifest" href="manifest.json">
+
+  <!-- Loading screen, shown until the app draws its first frame (about 5 MB on a first visit).
+       Same colours as the app (Material 3 from the seed #0D9488), light or dark like the computer. -->
+  <style>
+    :root {
+      --bg: #f4fbf8; --surface: #e9efed; --text: #161d1c; --dim: #3f4947;
+      --primary: #006a62; --track: #d3dcd9;
+      --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #0e1513; --surface: #1a2120; --text: #dde4e1; --dim: #bec9c6; --primary: #82d5ca; --track: #2f3635; }
+    }
+    html, body { margin: 0; height: 100%; background: var(--bg); }
+    #csp-loader {
+      position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 22px; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      transition: opacity 200ms var(--ease-out);
+    }
+    #csp-loader.done { opacity: 0; pointer-events: none; }
+    #csp-loader .brand { display: flex; align-items: center; gap: 12px; }
+    #csp-loader .brand svg { width: 40px; height: 40px; fill: var(--primary); }
+    #csp-loader h1 { margin: 0; font-size: 30px; font-weight: 900; letter-spacing: -0.01em; }
+    #csp-loader .brand .glass, #csp-loader .brand .ring { fill: none; stroke: var(--primary); stroke-width: 6; stroke-linecap: round; }
+    #csp-loader .brand .ring { stroke: var(--dim); stroke-width: 5; }
+    /* An electron circling its nucleus: a calm "still working" signal. */
+    #csp-loader .orbit { width: 90px; height: 90px; position: relative; }
+    #csp-loader .orbit i { position: absolute; display: block; border-radius: 50%; }
+    #csp-loader .nucleus { inset: 35px; background: var(--primary); }
+    #csp-loader .path { inset: 6px; border: 2px solid var(--track); animation: csp-spin 1.8s linear infinite; }
+    #csp-loader .electron { width: 12px; height: 12px; top: -7px; left: calc(50% - 6px); background: var(--dim); }
+    @keyframes csp-spin { to { transform: rotate(360deg); } }
+    #csp-loader .steps { width: min(340px, 80vw); }
+    #csp-loader .bar { display: flex; gap: 6px; }
+    #csp-loader .bar span { flex: 1; height: 6px; border-radius: 3px; background: var(--track); overflow: hidden; position: relative; }
+    #csp-loader .bar span::after { content: ""; position: absolute; inset: 0; background: var(--primary);
+      transform: scaleX(0); transform-origin: left; transition: transform 300ms var(--ease-out); }
+    #csp-loader .bar span.on::after { transform: scaleX(1); }
+    #csp-loader .status { margin-top: 10px; font-size: 14px; color: var(--dim); text-align: center; min-height: 20px; }
+    #csp-loader .tip { max-width: min(440px, 86vw); text-align: center; font-size: 14px; line-height: 1.45; color: var(--dim);
+      background: var(--surface); padding: 12px 16px; border-radius: 12px; }
+    #csp-loader .tip b { color: var(--text); }
+    #csp-loader .slow { font-size: 13px; color: var(--dim); text-align: center; max-width: min(420px, 86vw); opacity: 0; transition: opacity 300ms ease; }
+    #csp-loader .slow.show { opacity: 1; }
+    @media (prefers-reduced-motion: reduce) {
+      #csp-loader .path { animation: none; }
+      #csp-loader .bar span::after { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <div id="csp-loader" role="status" aria-live="polite">
+    <div class="brand">
+      <svg viewBox="0 0 100 100" aria-hidden="true"><path class="ring" d="M6.8 75.8A46 13 -20 0 1 93.2 44.2"/><path class="liquid" d="M26 60a24 24 0 0 0 48 0z"/><path class="glass" d="M42 10V34A27 27 0 1 0 58 34V10M37 10H63"/><path class="ring" d="M6.8 75.8A46 13 -20 0 0 93.2 44.2"/></svg>
+      <h1>Chem Space</h1>
+    </div>
+    <div class="orbit" aria-hidden="true"><i class="nucleus"></i><i class="path"><i class="electron"></i></i></div>
+    <div class="steps">
+      <div class="bar"><span></span><span></span><span></span></div>
+      <div class="status" id="csp-status">Downloading the app…</div>
+    </div>
+    <div class="tip" id="csp-tip"></div>
+    <div class="slow" id="csp-slow">Still loading: the first visit downloads about 5 MB. After that, the site opens almost instantly.</div>
+  </div>
+  <script>
+    (function () {
+      var stages = ['Downloading the app\u2026', 'Starting the drawing engine\u2026', 'Opening the labs\u2026'];
+      var tips = [
+        'One step on the pH scale is a <b>10\u00d7</b> change in acidity.',
+        'Boiling water stays at <b>100 \u00b0C</b> however hard you heat it.',
+        'A balanced equation has the <b>same atoms</b> on both sides, only rearranged.',
+        'A catalyst speeds a reaction up without being <b>used up</b>.',
+        'Water is bent because oxygen has <b>two lone pairs</b> pushing its bonds together.',
+        'The number of <b>protons</b> decides which element an atom is.'
+      ];
+      document.getElementById('csp-status').textContent = stages[0];
+      var loader = document.getElementById('csp-loader');
+      var bars = loader.querySelectorAll('.bar span');
+      document.getElementById('csp-tip').innerHTML = tips[Math.floor(Math.random() * tips.length)];
+      // Called by flutter_bootstrap.js as the app starts.
+      window.cspStage = function (i) {
+        for (var k = 0; k < bars.length; k++) bars[k].classList.toggle('on', k < i);
+        if (i < stages.length) document.getElementById('csp-status').textContent = stages[i];
+      };
+      // Only shows if loading really is slow.
+      var slowTimer = setTimeout(function () { document.getElementById('csp-slow').classList.add('show'); }, 6000);
+      // The app has drawn its first frame: fade out, then remove the screen.
+      window.addEventListener('flutter-first-frame', function () {
+        clearTimeout(slowTimer);
+        window.cspStage(3);
+        loader.classList.add('done');
+        setTimeout(function () { loader.remove(); }, 250);
+      });
+    })();
+  </script>
+  <!--
+    You can customize the "flutter_bootstrap.js" script.
+    This is useful to provide a custom configuration to the Flutter loader
+    or to give the user feedback during the initialization process.
+
+    For more details:
+    * https://docs.flutter.dev/platform-integration/web/initialization
+  -->
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>
