@@ -1,5 +1,7 @@
 # Chem Space
 
+**Open the website: https://callmeyuta.github.io/chem_space/**
+
 Interactive chemistry lessons, from junior high to advanced university. Change a variable and watch the atoms,
 the graph and the answer change with it. A sibling of RoboPhysics Lab, built with Flutter.
 
