@@ -114,6 +114,7 @@ class _PeriodicLabState extends State<PeriodicLab> {
         switch (mode) {
           case _Mode.types || _Mode.remember:
             z = e.z;
+            only = null; // show this element, not the type picked before
           case _Mode.find:
             if (!pool.has(e)) return; // a greyed-out box is not a guess
             final t = periodicTable[target - 1];
@@ -189,12 +190,8 @@ class _PeriodicLabState extends State<PeriodicLab> {
   List<Widget> _typesControls(VizColors c) {
     final t = only ?? sel.type;
     return [
-      ParamSlider(symbol: 'Z', label: tl('Pick an element (or tap it)'), value: z.toDouble(), min: 1, max: 118, decimals: 0, color: c.primary,
-          onChanged: (v) => setState(() {
-                z = v.round();
-                only = null;
-              })),
-      const SizedBox(height: 4),
+      Text(tl('Tap any element in the table to see its details.'), style: Theme.of(context).textTheme.bodyMedium),
+      const SizedBox(height: 10),
       Text(tl('Show one type'), style: Theme.of(context).textTheme.bodyMedium),
       const SizedBox(height: 6),
       Wrap(spacing: 6, runSpacing: 6, children: [
